@@ -13,15 +13,15 @@ from basicsr.utils.dist_util import get_dist_info
 
 __all__ = ['create_dataset', 'create_dataloader']
 
-# automatically scan and import dataset modules
-# scan all the files under the data folder with '_dataset' in file names
+# автоматически сканируем и импортируем модули датасетов
+# сканируем все файлы в папке data, где в имени есть '_dataset'
 data_folder = osp.dirname(osp.abspath(__file__))
 dataset_filenames = [
     osp.splitext(osp.basename(v))[0] for v in scandir(data_folder)
     if v.endswith('_dataset.py')
 ]
 # stx()
-# import all the dataset modules，所有结尾带_dataset都被import成包了
+# импортируем все модули датасетов (все файлы с суффиксом _dataset)
 _dataset_modules = [
     importlib.import_module(f'basicsr.data.{file_name}')
     for file_name in dataset_filenames
@@ -30,18 +30,19 @@ _dataset_modules = [
 
 # stx()
 def create_dataset(dataset_opt):
-    """Create dataset.
+    """Создает датасет.
 
-    Args:
-        dataset_opt (dict): Configuration for dataset. It constains:
-            name (str): Dataset name.
-            type (str): Dataset type.
+    Аргументы:
+        dataset_opt (dict): Конфигурация датасета. Содержит:
+            name (str): Имя датасета.
+            type (str): Тип датасета.
     """
     dataset_type = dataset_opt['type']
 
-    # dynamic instantiation  如何理解动态实例化？逐个遍历已经import进来的包，就是所有dataset.py 
+    # динамическая инициализация: по очереди проходим по импортированным
+    # модулям (всем *_dataset.py) и ищем класс по имени dataset_type
     for module in _dataset_modules:
-        dataset_cls = getattr(module, dataset_type, None)  #getattr() 获取对象的属性值
+        dataset_cls = getattr(module, dataset_type, None)  # getattr() получает атрибут объекта
         if dataset_cls is not None:
             break
     if dataset_cls is None:
@@ -62,28 +63,28 @@ def create_dataloader(dataset,
                       dist=False,
                       sampler=None,
                       seed=None):
-    """Create dataloader.
+    """Создает dataloader.
 
-    Args:
-        dataset (torch.utils.data.Dataset): Dataset.
-        dataset_opt (dict): Dataset options. It contains the following keys:
-            phase (str): 'train' or 'val'.
-            num_worker_per_gpu (int): Number of workers for each GPU.
-            batch_size_per_gpu (int): Training batch size for each GPU.
-        num_gpu (int): Number of GPUs. Used only in the train phase.
-            Default: 1.
-        dist (bool): Whether in distributed training. Used only in the train
-            phase. Default: False.
-        sampler (torch.utils.data.sampler): Data sampler. Default: None.
-        seed (int | None): Seed. Default: None
+    Аргументы:
+        dataset (torch.utils.data.Dataset): Датасет.
+        dataset_opt (dict): Параметры датасета. Содержит ключи:
+            phase (str): 'train' или 'val'.
+            num_worker_per_gpu (int): Количество worker-процессов на каждый GPU.
+            batch_size_per_gpu (int): Размер batch на каждый GPU при обучении.
+        num_gpu (int): Количество GPU. Используется только на этапе train.
+            По умолчанию: 1.
+        dist (bool): Используется ли распределенное обучение. Применяется
+            только на этапе train. По умолчанию: False.
+        sampler (torch.utils.data.sampler): Сэмплер данных. По умолчанию: None.
+        seed (int | None): Seed. По умолчанию: None
     """
     phase = dataset_opt['phase']
     rank, _ = get_dist_info()
     if phase == 'train':
-        if dist:  # distributed training
+        if dist:  # распределенное обучение
             batch_size = dataset_opt['batch_size_per_gpu']
             num_workers = dataset_opt['num_worker_per_gpu']
-        else:  # non-distributed training
+        else:  # обычное (нераспределенное) обучение
             multiplier = 1 if num_gpu == 0 else num_gpu
             batch_size = dataset_opt['batch_size_per_gpu'] * multiplier
             num_workers = dataset_opt['num_worker_per_gpu'] * multiplier
@@ -99,7 +100,7 @@ def create_dataloader(dataset,
         dataloader_args['worker_init_fn'] = partial(
             worker_init_fn, num_workers=num_workers, rank=rank,
             seed=seed) if seed is not None else None
-    elif phase in ['val', 'test']:  # validation
+    elif phase in ['val', 'test']:  # валидация/тест
         dataloader_args = dict(
             dataset=dataset, batch_size=1, shuffle=False, num_workers=0)
     else:
@@ -117,13 +118,13 @@ def create_dataloader(dataset,
         return PrefetchDataLoader(
             num_prefetch_queue=num_prefetch_queue, **dataloader_args)
     else:
-        # prefetch_mode=None: Normal dataloader
-        # prefetch_mode='cuda': dataloader for CUDAPrefetcher
+        # prefetch_mode=None: обычный dataloader
+        # prefetch_mode='cuda': dataloader для CUDAPrefetcher
         return torch.utils.data.DataLoader(**dataloader_args)
 
 
 def worker_init_fn(worker_id, num_workers, rank, seed):
-    # Set the worker seed to num_workers * rank + worker_id + seed
+    # Устанавливаем seed worker-процесса как num_workers * rank + worker_id + seed
     worker_seed = num_workers * rank + worker_id + seed
     np.random.seed(worker_seed)
     random.seed(worker_seed)
