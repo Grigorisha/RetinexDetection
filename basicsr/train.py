@@ -28,17 +28,17 @@ from pdb import set_trace as stx
 def parse_options(is_train=True):
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        '--opt', type=str, default='Options/RetinexFormer_LOL_v1.yml', help='Path to option YAML file.')
+        '--opt', type=str, default='Options/RetinexFormer_LOL_v1.yml', help='Путь к YAML-файлу с настройками (options).')
     parser.add_argument(
         '--launcher',
         choices=['none', 'pytorch', 'slurm'],
         default='none',
-        help='job launcher')
+        help='запускатель задания (launcher)')
     parser.add_argument('--local_rank', type=int, default=0)
     args = parser.parse_args()
     opt = parse(args.opt, is_train=is_train)
 
-    # distributed settings
+    # настройки распределённого обучения
     if args.launcher == 'none':
         opt['dist'] = False
         print('Disable distributed.', flush=True)
@@ -52,7 +52,7 @@ def parse_options(is_train=True):
 
     opt['rank'], opt['world_size'] = get_dist_info()
 
-    # random seed
+    # seed для генератора случайных чисел
     seed = opt.get('manual_seed')
     if seed is None:
         seed = random.randint(1, 10000)
@@ -79,7 +79,7 @@ def init_loggers(opt):
     logger.info(get_env_info())
     logger.info(dict2str(opt))
 
-    # initialize wandb logger before tensorboard logger to allow proper sync:
+    # инициализируйте wandb-логгер до tensorboard-логгера, чтобы работала корректная синхронизация:
     # if (opt['logger'].get('wandb')
     #         is not None) and (opt['logger']['wandb'].get('project')
     #                           is not None) and ('debug' not in opt['name']):
@@ -93,17 +93,17 @@ def init_loggers(opt):
     return logger, tb_logger
 
 
-def create_train_val_dataloader(opt, logger):  #train loader 和 val loader 一起构建
-    # create train and val dataloaders
+def create_train_val_dataloader(opt, logger):  # train_loader и val_loader строятся вместе
+    # создаём dataloader'ы для train и val
     train_loader, val_loader = None, None
     for phase, dataset_opt in opt['datasets'].items():
         # stx()
         if phase == 'train':
             dataset_enlarge_ratio = dataset_opt.get('dataset_enlarge_ratio', 1)
-            train_set = create_dataset(dataset_opt)                                 #将option中的dataset参数传入create_dataset中构建train_set
+            train_set = create_dataset(dataset_opt)  # передаём параметры датасета из options в create_dataset и строим train_set
             # stx()
             train_sampler = EnlargedSampler(train_set, opt['world_size'],
-                                            opt['rank'], dataset_enlarge_ratio)     #缺少关键字 world_size 和 rank，train_sampler是做什么？从get_dist_info得到
+                                            opt['rank'], dataset_enlarge_ratio)  # world_size/rank берутся из get_dist_info; sampler нужен для распределённого семплирования
             # stx()
             train_loader = create_dataloader(
                 train_set,
@@ -116,9 +116,9 @@ def create_train_val_dataloader(opt, logger):  #train loader 和 val loader 一�
 
             num_iter_per_epoch = math.ceil(
                 len(train_set) * dataset_enlarge_ratio /
-                (dataset_opt['batch_size_per_gpu'] * opt['world_size']))  #一个epoch遍历一次数据
+                (dataset_opt['batch_size_per_gpu'] * opt['world_size']))  # один epoch = полный проход по данным (с учётом увеличения датасета)
             total_iters = int(opt['train']['total_iter'])
-            total_epochs = math.ceil(total_iters / (num_iter_per_epoch)) #一个iteration就是一次 inference + backward，总的iteration是不变的
+            total_epochs = math.ceil(total_iters / (num_iter_per_epoch))  # одна итерация = forward/inference + backward; общее число итераций фиксировано
             logger.info(
                 'Training statistics:'
                 f'\n\tNumber of train images: {len(train_set)}'
@@ -148,14 +148,14 @@ def create_train_val_dataloader(opt, logger):  #train loader 和 val loader 一�
 
 
 def main():
-    # parse options, set distributed setting, set ramdom seed
+    # парсим options, настраиваем распределённое обучение, задаём seed
     opt = parse_options(is_train=True)
 
     torch.backends.cudnn.benchmark = True
     # torch.backends.cudnn.deterministic = True
 
-    # automatic resume ..
-    state_folder_path = 'experiments/{}/training_states/'.format(opt['name']) #状态路径
+    # автоматическое возобновление обучения (resume)
+    state_folder_path = 'experiments/{}/training_states/'.format(opt['name'])  # путь к состояниям обучения (training states)
     import os
     try:
         states = os.listdir(state_folder_path)
@@ -163,12 +163,12 @@ def main():
         states = []
 
     resume_state = None
-    if len(states) > 0: #如果路径已存在
+    if len(states) > 0:  # если папка уже существует и в ней есть состояния
         max_state_file = '{}.state'.format(max([int(x[0:-6]) for x in states]))
         resume_state = os.path.join(state_folder_path, max_state_file)
         opt['path']['resume_state'] = resume_state
 
-    # load resume states if necessary，resume_state是重新训练的时候接上的吗？
+    # при необходимости загружаем resume_state (чтобы продолжить обучение с последнего сохранения)
     if opt['path'].get('resume_state'):
         device_id = torch.cuda.current_device()
         resume_state = torch.load(
@@ -177,7 +177,7 @@ def main():
     else:
         resume_state = None
 
-    # mkdir for experiments and logger
+    # создаём директории для эксперимента и логов
     if resume_state is None:
         make_exp_dirs(opt)
         if opt['logger'].get('use_tb_logger') and 'debug' not in opt[
@@ -185,14 +185,14 @@ def main():
             mkdir_and_rename2(
                 osp.join('tb_logger', opt['name']), opt['rename_flag'])
 
-    # initialize loggers
+    # инициализируем логгеры
     logger, tb_logger = init_loggers(opt)
 
-    # create train and validation dataloaders
+    # создаём dataloader'ы для train и val
     result = create_train_val_dataloader(opt, logger)
     train_loader, train_sampler, val_loader, total_epochs, total_iters = result
 
-    # create model
+    # создаём модель
     if resume_state:  # resume training
         check_resume(opt, resume_state['iter'])
         model = create_model(opt)
@@ -214,10 +214,10 @@ def main():
             best_metric[k] = 0
         # stx()
 
-    # create message logger (formatted outputs)
+    # логгер сообщений (форматированный вывод)
     msg_logger = MessageLogger(opt, current_iter, tb_logger)
 
-    # dataloader prefetcher
+    # prefetcher для dataloader'а (загрузка данных заранее)
     prefetch_mode = opt['datasets']['train'].get('prefetch_mode')
     if prefetch_mode is None or prefetch_mode == 'cpu':
         prefetcher = CPUPrefetcher(train_loader)
@@ -230,7 +230,7 @@ def main():
         raise ValueError(f'Wrong prefetch_mode {prefetch_mode}.'
                          "Supported ones are: None, 'cuda', 'cpu'.")
 
-    # training
+    # обучение
     logger.info(
         f'Start training from epoch: {start_epoch}, iter: {current_iter}')
     data_time, iter_time = time.time(), time.time()
@@ -243,6 +243,7 @@ def main():
     mini_batch_sizes = opt['datasets']['train'].get('mini_batch_sizes')
     gt_size = opt['datasets']['train'].get('gt_size')
     mini_gt_sizes = opt['datasets']['train'].get('gt_sizes')
+    use_crop = opt['datasets']['train'].get('use_crop', True)
 
     groups = np.array([sum(iters[0:i + 1]) for i in range(0, len(iters))])
 
@@ -267,9 +268,9 @@ def main():
             model.update_learning_rate(
                 current_iter, warmup_iter=opt['train'].get('warmup_iter', -1))
 
-            # ------Progressive learning ---------------------
+            # ------ Прогрессивное обучение (progressive learning) ---------------------
             j = ((current_iter > groups) != True).nonzero()[
-                0]  # 根据当前的iter次数判断在哪个阶段
+                0]  # по текущему номеру итерации определяем, на каком мы этапе
             if len(j) == 0:
                 bs_j = len(groups) - 1
             else:
@@ -279,20 +280,24 @@ def main():
             mini_batch_size = mini_batch_sizes[bs_j]
 
             if logger_j[bs_j]:
-                logger.info('\n Updating Patch_Size to {} and Batch_Size to {} \n'.format(
-                    mini_gt_size, mini_batch_size * torch.cuda.device_count()))
+                if use_crop:
+                    logger.info('\n Updating Patch_Size to {} and Batch_Size to {} \n'.format(
+                        mini_gt_size, mini_batch_size * torch.cuda.device_count()))
+                else:
+                    logger.info('\n Updating Batch_Size to {} (full-res, no crop) \n'.format(
+                        mini_batch_size * torch.cuda.device_count()))
                 logger_j[bs_j] = False
 
             lq = train_data['lq']
             gt = train_data['gt']
 
-            if mini_batch_size < batch_size:  # 默认生成batch_size对图片，小于就要抽样
+            if mini_batch_size < batch_size:  # по умолчанию загружается batch_size пар изображений; если нужно меньше — делаем подвыборку
                 indices = random.sample(
                     range(0, batch_size), k=mini_batch_size)
                 lq = lq[indices]
                 gt = gt[indices]
 
-            if mini_gt_size < gt_size:
+            if use_crop and mini_gt_size < gt_size:
                 x0 = int((gt_size - mini_gt_size) * random.random())
                 y0 = int((gt_size - mini_gt_size) * random.random())
                 x1 = x0 + mini_gt_size
@@ -305,7 +310,7 @@ def main():
             model.optimize_parameters(current_iter)
 
             iter_time = time.time() - iter_time
-            # log
+            # логирование
             if current_iter % opt['logger']['print_freq'] == 0:
                 log_vars = {'epoch': epoch, 'iter': current_iter}
                 log_vars.update({'lrs': model.get_current_learning_rate()})
@@ -313,50 +318,50 @@ def main():
                 log_vars.update(model.get_current_log())
                 msg_logger(log_vars)
 
-            # save models and training states
+            # сохраняем модели и состояния обучения (training states)
             if current_iter % opt['logger']['save_checkpoint_freq'] == 0:
                 logger.info('Saving models and training states.')
                 model.save(epoch, current_iter, best_metric=best_metric)
 
-            # validation
+            # валидация
             if opt.get('val') is not None and (current_iter %
                                                opt['val']['val_freq'] == 0):
                 rgb2bgr = opt['val'].get('rgb2bgr', True)
-                # wheather use uint8 image to compute metrics
+                # использовать ли uint8-изображение для подсчёта метрик
                 use_image = opt['val'].get('use_image', True)
                 current_metric = model.validation(val_loader, current_iter, tb_logger,
                                                   opt['val']['save_img'], rgb2bgr, use_image)
-                # log cur metric to csv file
+                # пишем текущую метрику в csv-файл
                 logger_metric = get_root_logger(logger_name='metric')
                 metric_str = f'{current_iter},{current_metric}'
                 logger_metric.info(metric_str)
 
-                # log best metric
+                # обновляем лучшую метрику
                 if best_metric['psnr'] < current_metric:
                     best_metric['psnr'] = current_metric
-                    # save best model
+                    # сохраняем лучшую модель
                     best_metric['iter'] = current_iter
                     model.save_best(best_metric)
                 if tb_logger:
-                    tb_logger.add_scalar(  # best iter
+                    tb_logger.add_scalar(  # лучшая итерация
                         f'metrics/best_iter', best_metric['iter'], current_iter)
-                    for k, v in opt['val']['metrics'].items():  # best_psnr
+                    for k, v in opt['val']['metrics'].items():  # лучшая метрика (например best_psnr)
                         tb_logger.add_scalar(
                             f'metrics/best_{k}', best_metric[k], current_iter)
 
             data_time = time.time()
             iter_time = time.time()
             train_data = prefetcher.next()
-        # end of iter
+        # конец итераций внутри эпохи
         epoch += 1
 
-    # end of epoch
+    # конец обучения по эпохам
 
     consumed_time = str(
         datetime.timedelta(seconds=int(time.time() - start_time)))
     logger.info(f'End of training. Time consumed: {consumed_time}')
     logger.info('Save the latest model.')
-    model.save(epoch=-1, current_iter=-1)  # -1 stands for the latest
+    model.save(epoch=-1, current_iter=-1)  # -1 означает «самая последняя»
     if opt.get('val') is not None:
         model.validation(val_loader, current_iter, tb_logger,
                          opt['val']['save_img'])

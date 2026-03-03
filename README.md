@@ -1,186 +1,89 @@
-&nbsp;
+### Запуск обучения и настройка путей к данным
 
-<div align="center">
-<p align="center"> <img src="figure/logo.png" width="200px"> </p>
+Этот `README.md` содержит только инструкции по **настройке путей к данным** и **запуску обучения**.
 
+## 1) Подготовка окружения
 
-[![arXiv](https://img.shields.io/badge/arxiv-paper-179bd3)](https://arxiv.org/abs/2303.06705)
-[![NTIRE](https://img.shields.io/badge/NTIRE_2024-leaderboard-179bd3)](https://codalab.lisn.upsaclay.fr/competitions/17640#results)
-[![zhihu](https://img.shields.io/badge/zhihu-知乎-179bd3)](https://zhuanlan.zhihu.com/p/657927878)
+Требуется установленный **conda** (Miniconda/Anaconda).
 
-&nbsp;
+Если вы используете скрипт из этого репозитория:
 
-
-
-
-</div>
-
-### Introduction
-This is a baseline and toolbox for wide-range low-light image enhancement. This repo **supports over 15 benchmarks** and extremely high-resolution (up to 4000x6000) low-light enhancement. Our method Retinexformer **won the second place** in the [NTIRE 2024 Challenge on Low Light Enhancement](https://codalab.lisn.upsaclay.fr/competitions/17640).  If you find this repo useful, please give it a star ⭐ and consider citing our paper in your research. Thank you.
-
-### Awards
-
-<img src="./figure/ntire.png"  height=240> <img src="./figure/NTIRE_2024_award.png"  height=240>
-
-### News
-- **2025.02.10 :** [NTIRE 2025 Low-light Image Enhancement Challenge](https://codalab.lisn.upsaclay.fr/competitions/21636) has started. Welcome to use our Retinexformer and MST to participate in this challenge. 😄
-- **2024.09.15 :** An enhanced version of Retinexformer (ECCV 2024) has been released at [this repo](https://github.com/redrock303/ADF-LLIE). Feel free to check and use it. 🤗
-- **2024.08.07 :** We share the code that can draw our teaser figure (the bar comparison) [here](https://github.com/caiyuanhao1998/draw_script/tree/master/bar). Feel free to use it in your research :smile:
-- **2024.07.03 :** We share more results of compared baseline methods to help your research. Feel free to download them from [Google Drive](https://drive.google.com/drive/folders/1P75bv6jBp8UxcLDhqMACvIQXck2sS9da?usp=sharing) or [Baidu Disk](https://pan.baidu.com/s/1ksGGV6nMyVVE6OqGuyO8_w?pwd=cyh2) :smile:
-- **2024.07.01 :** An enhanced version of Retinexformer has been accepted by ECCV 2024. Code will be released. Stay tuned. 🚀
-- **2024.05.12 :** [RetinexMamba](https://github.com/YhuoyuH/RetinexMamba) based on our Retinexformer framework and this repo has been released. The first Mamba work on low-light enhancement. Thanks to the efforts of the authors.
-- **2024.03.22 :** We release `distributed data parallel (DDP)` and `mix-precision` training strategies to help you train larger models. We release `self-ensemble` testing strategy to help you derive better results. In addition, we also release an adaptive `split-and-test` testing strategy for high-resolution up to 4000x6000 low-light image enhancement. Feel free to use them. 🚀
-- **2024.03.21 :** Our methods [Retinexformer](https://github.com/caiyuanhao1998/Retinexformer) and [MST++](https://github.com/caiyuanhao1998/MST-plus-plus) (NTIRE 2022 Spectral Reconstruction Challenge Winner) ranked top-2 in the [NTIRE 2024 Challenge on Low Light Enhancement](https://codalab.lisn.upsaclay.fr/competitions/17640). Code, pre-trained weights, training logs, and enhancement results have been released in this repo. Feel free to use them! 🚀
-- **2024.02.15 :** [NTIRE 2024 Challenge on Low Light Enhancement](https://codalab.lisn.upsaclay.fr/competitions/17640) begins. Welcome to use our [Retinexformer](https://github.com/caiyuanhao1998/Retinexformer) or [MST++](https://github.com/caiyuanhao1998/MST-plus-plus) (NTIRE 2022 Spectral Reconstruction Challenge Winner) to participate in this challenge! :trophy:
-- **2023.11.03 :** The test setting of KinD, LLFlow, and recent diffusion models and the corresponding results on LOL are provided. Please note that we do not suggest this test setting because it uses the mean of the ground truth to obtain better results. But, if you want to follow KinD, LLFlow, and recent diffusion-based works for fair comparison, it is your choice to use this test setting. Please refer to the `Testing` part for details.
-- **2023.11.02 :** Retinexformer is added to the [Awesome-Transformer-Attention](https://github.com/cmhungsteve/Awesome-Transformer-Attention/blob/main/README_2.md#image-restoration) collection. 💫
-- **2023.10.20 :** Params and FLOPS evaluating function is provided. Feel free to check and use it.
-- **2023.10.12 :** Retinexformer is added to the [ICCV-2023-paper](https://github.com/DmitryRyumin/ICCV-2023-Papers#low-level-and-physics-based-vision) collection. 🚀
-- **2023.10.10 :** Retinexformer is added to the [low-level-vision-paper-record](https://github.com/lcybuzz/Low-Level-Vision-Paper-Record) collection. ⭐
-- **2023.10.06 :** Retinexformer is added to the [awesome-low-light-image-enhancement](https://github.com/dawnlh/awesome-low-light-image-enhancement) collection. :tada:
-- **2023.09.20 :** Some results on ExDark nighttime object detection are released.
-- **2023.09.20 :** Code, models, results, and training logs have been released. Feel free to use them. ⭐
-- **2023.07.14 :** Our paper has been accepted by ICCV 2023. Code and Models will be released. :rocket:
-
-### Results
-- Results on LOL-v1, LOL-v2-real, LOL-v2-synthetic, SID, SMID, SDSD-in, SDSD-out, and MIT Adobe FiveK datasets can be downloaded from [Baidu Disk](https://pan.baidu.com/s/1DC6A-I9S7yJ-pmMVTLAHaw?pwd=cyh2) (code: `cyh2`) or [Google Drive](https://drive.google.com/drive/folders/1UCpHh3MkV4bxzWgiiULnb3BOPWS_8crP?usp=drive_link)
-
-- Results on LOL-v1, LOL-v2-real, and LOL-v2-synthetic datasets with the same test setting as KinD, LLFlow, and recent diffusion models can be downloaded from [Baidu Disk](https://pan.baidu.com/s/1Kbq9pASf1O_0Y9QMc88obQ?pwd=cyh2) (code: `cyh2`) or [Google Drive](https://drive.google.com/drive/folders/1_ugNFblIYOCIam4cVJiXVX1aBGEYhn1o?usp=drive_link).
-
-- Results on the NTIRE 2024 low-light enhancement dataset can be downloaded from [Baidu Disk](https://pan.baidu.com/s/1DC6A-I9S7yJ-pmMVTLAHaw?pwd=cyh2) (code: `cyh2`) or [Google Drive](https://drive.google.com/drive/folders/1bzICalpU1RprfnepLsMyCYT569UWTTlV?usp=sharing)
-
-- Results on LIME, NPE, MEF, DICM, and VV datasets can be downloaded from [Baidu Disk](https://pan.baidu.com/s/1cqBwmuXk83h6u1NZJVbfkg?pwd=cyh2) (code: `cyh2`) or [Google Drive](https://drive.google.com/drive/folders/1rWa_WRX5bqlW2HnBNMUGFKWrou7gIQpO?usp=drive_link)
-
-- Results on ExDark nighttime object detection can be downloaded from [Baidu Disk](https://pan.baidu.com/s/1ZvoPzYQePRc80-o7rrJuRQ?pwd=cyh2) (code: `cyh2`) or [Google Drive](https://drive.google.com/drive/folders/1nZQnwKkGvswv--JunzgBLTXVRlOdcxb6?usp=sharing). Please use [this repo](https://github.com/cuiziteng/Illumination-Adaptive-Transformer/tree/main/IAT_high/IAT_mmdetection) to run experiments on the ExDark dataset
-
-- Results of some compared baseline methods are shared on [Google Drive](https://drive.google.com/drive/folders/1P75bv6jBp8UxcLDhqMACvIQXck2sS9da?usp=sharing) and [Baidu Disk](https://pan.baidu.com/s/1ksGGV6nMyVVE6OqGuyO8_w?pwd=cyh2)
-
-
-<details close>
-<summary><b>Performance on LOL-v1, LOL-v2-real, LOL-v2-synthetic, SID, SMID, SDSD-in, and SDSD-out:</b></summary>
-
-![results1](/figure/seven_results.png)
-
-
-</details>
-
-<details close>
-<summary><b>Performance on LOL with the same test setting as KinD, LLFlow, and diffusion models:</b></summary>
-
-|  Metric  |   LOL-v1    |  LOL-v2-real  |  LOL-v2-synthetic  |
-| :----------------------------------------------------------: | :----------------------------------------------------------: | :----------------------------------------------------------: | :----------------------------------------------------------: |
-| PSNR | 27.18 | 27.71 | 29.04 |
-| SSIM | 0.850 | 0.856 | 0.939 |
-
-Please note that we do not suggest this test setting because it uses the mean of the ground truth to obtain better results. But, if you want to follow KinD, LLFlow, and recent diffusion-based works, it is your choice to use this test setting. Please refer to the `Testing` part for details.
-
-</details>
-
-
-</details>
-
-<details close>
-<summary><b>Performance on NTIRE 2024 test-challenge:</b></summary>
-
-|  Method  |   Retinexformer    |  MST++  |  Ensemble  |
-| :----------------------------------------------------------: | :----------------------------------------------------------: | :----------------------------------------------------------: | :----------------------------------------------------------: |
-| PSNR | 24.61 | 24.59 | 25.30 |
-| SSIM | 0.85 | 0.85 | 0.85 |
-
-Feel free to check the [Codalab leaderboard](https://codalab.lisn.upsaclay.fr/competitions/17640#results). Our method ranks second.
-
-![results_ntire](/figure/ntire_2024.png)
-
-</details>
-
-
-<details close>
-<summary><b>Performance on MIT Adobe FiveK:</b></summary>
-
-![results2](/figure/fivek_results.png)
-
-
-</details>
-
-
-<details close>
-<summary><b>Performance on LIME, NPE, MEF, DICM, and VV:</b></summary>
-
-![results3](/figure/visual_compare_no_gt.png)
-
-
-</details>
-
-
-<details close>
-<summary><b>Performance on ExDark Nighttime object detection:</b></summary>
-
-![results4](/figure/exdark_results.png)
-
-
-</details>
-
-
-### Gallery
-|                          *NTIRE - dev - 2000x3000*                           |                          *NTIRE - challenge - 4000x6000*                           |
-| :----------------------------------------------------------: | :----------------------------------------------------------: |
-| [<img src="/figure/ntire_dev.png" height="250px"/>](https://imgsli.com/MjQ5Mzk5) | [<img src="/figure/ntire_challenge.png" height="250px"/>](https://imgsli.com/MjQ5NDAy) |
-
-&nbsp;
-
-
-## 1. Create Environment
-
-We suggest you use pytorch 1.11 to re-implement the results in our ICCV 2023 paper and pytorch 2 to re-implement the results in NTIRE 2024 Challenge because pytorch 2 can save more memory in mix-precision training.
-
-### 1.1 Install the environment with Pytorch 1.11
-
-- Make Conda Environment
-```
-conda create -n Retinexformer python=3.7
-conda activate Retinexformer
+```bash
+bash setup_env.sh
 ```
 
-- Install Dependencies
-```
-conda install pytorch=1.11 torchvision cudatoolkit=11.3 -c pytorch
+## 2) Где указывать пути к обучающим данным
 
-pip install matplotlib scikit-learn scikit-image opencv-python yacs joblib natsort h5py tqdm tensorboard
+Пути к данным задаются **в YAML-конфиге** из папки `Options/` (параметр `--opt` при запуске).
 
-pip install einops gdown addict future lmdb numpy pyyaml requests scipy yapf lpips
-```
+Для обучения на парных изображениях (датасет `Dataset_PairedImage`) используются ключи:
 
-- Install BasicSR
-```
-python setup.py develop --no_cuda_ext
-```
+- `datasets.train.dataroot_lq`: папка с входными (low-light) изображениями
+- `datasets.train.dataroot_gt`: папка с целевыми (GT) изображениями
+- `datasets.val.dataroot_lq` и `datasets.val.dataroot_gt`: папки для валидации/теста
 
-### 1.2 Install the environment with Pytorch 2
+Пример:
 
-- Make Conda Environment
-```
-conda create -n torch2 python=3.9 -y
-conda activate torch2
-```
+```yaml
+datasets:
+  train:
+    type: Dataset_PairedImage
+    dataroot_lq: data/LOLv1/Train/input
+    dataroot_gt: data/LOLv1/Train/target
 
-- Install Dependencies
-```
-conda install pytorch torchvision torchaudio pytorch-cuda=11.8 -c pytorch -c nvidia
-
-pip install matplotlib scikit-learn scikit-image opencv-python yacs joblib natsort h5py tqdm tensorboard
-
-pip install einops gdown addict future lmdb numpy pyyaml requests scipy yapf lpips thop timm
+  val:
+    type: Dataset_PairedImage
+    dataroot_lq: data/LOLv1/Test/input
+    dataroot_gt: data/LOLv1/Test/target
 ```
 
-- Install BasicSR
-```
-python setup.py develop --no_cuda_ext
+### Относительные и абсолютные пути
+
+- Относительные пути считаются от корня репозитория (например `data/...`)
+- Можно указывать абсолютные пути, например:
+
+```yaml
+dataroot_lq: /mnt/datasets/LOLv1/Train/input
+dataroot_gt: /mnt/datasets/LOLv1/Train/target
 ```
 
-&nbsp;
+### Важно
 
-## 2. Prepare Dataset
-Download the following datasets:
+Для `Dataset_PairedImage` файлы должны быть **попарно совпадающими по имени**:
+
+- `input/0001.png` ↔ `target/0001.png`
+
+## 3) Запуск обучения
+
+Обычный запуск (один процесс, без DDP):
+
+```bash
+conda run -n Retinexformer python basicsr/train.py --opt Options/RetinexFormer_LOL_v1.yml --launcher none
+```
+
+Где:
+- `--opt`: путь к YAML-конфигу из `Options/`
+- `--launcher none`: запуск без распределённого обучения
+
+## 4) Запуск через Makefile
+
+Обычное обучение:
+
+```bash
+make train OPT=Options/RetinexFormer_LOL_v1.yml ENV=Retinexformer
+```
+
+Smoke-test:
+
+```bash
+make smoke ENV=Retinexformer
+```
+
+DDP (пример на 2 GPU):
+
+```bash
+make train-ddp OPT=Options/RetinexFormer_NTIRE.yml ENV=torch2 GPUS=2
+```
 
 LOL-v1 [Baidu Disk](https://pan.baidu.com/s/1ZAC9TWR-YeuLIkWs3L7z4g?pwd=cyh2) (code: `cyh2`), [Google Drive](https://drive.google.com/file/d/1L-kqSQyrmMueBh_ziWoPFhfsAh50h20H/view?usp=sharing)
 

@@ -100,15 +100,48 @@ class Dataset_PairedImage(data.Dataset):
         except:
             raise Exception("lq path {} not working".format(lq_path))
 
-        # augmentation for training
-        if self.opt['phase'] == 'train':
-            gt_size = self.opt['gt_size']
-            # padding
-            img_gt, img_lq = padding(img_gt, img_lq, gt_size)
+        use_crop = self.opt.get('use_crop', True)
+        pad_if_needed = self.opt.get('pad_if_needed', True)
+        pad_to_divisor = self.opt.get('pad_to_divisor', None)
+        pad_border_type = self.opt.get('pad_border_type', 'reflect')
+        if pad_border_type == 'reflect':
+            cv_border_type = cv2.BORDER_REFLECT
+        elif pad_border_type in ('reflect101', 'reflect_101'):
+            cv_border_type = cv2.BORDER_REFLECT_101
+        else:
+            raise ValueError(
+                f'Unsupported pad_border_type={pad_border_type}. '
+                "Supported: 'reflect', 'reflect101'.")
 
-            # random crop
-            img_gt, img_lq = paired_random_crop(img_gt, img_lq, gt_size, scale,
-                                                gt_path)
+        if pad_if_needed and pad_to_divisor is not None:
+            divisor = int(pad_to_divisor)
+            if divisor <= 0:
+                raise ValueError(f'pad_to_divisor must be > 0, got {divisor}')
+
+            def _pad_to_divisible(img, div):
+                h, w = img.shape[:2]
+                h_pad = (div - (h % div)) % div
+                w_pad = (div - (w % div)) % div
+                if h_pad == 0 and w_pad == 0:
+                    return img
+                padded = cv2.copyMakeBorder(
+                    img, 0, h_pad, 0, w_pad, cv_border_type)
+                if padded.ndim == 2:
+                    padded = np.expand_dims(padded, axis=2)
+                return padded
+
+            img_lq = _pad_to_divisible(img_lq, divisor)
+            img_gt = _pad_to_divisible(img_gt, divisor)
+        # аугментация для обучения
+        if self.opt['phase'] == 'train':
+            if use_crop:
+                gt_size = self.opt['gt_size']
+                # паддинг (если изображение меньше патча)
+                img_gt, img_lq = padding(img_gt, img_lq, gt_size)
+
+                # случайный кроп
+                img_gt, img_lq = paired_random_crop(
+                    img_gt, img_lq, gt_size, scale, gt_path)
 
             # flip, rotation augmentations
             if self.geometric_augs:

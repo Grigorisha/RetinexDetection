@@ -1,0 +1,119 @@
+# general settings
+name: Finetune_RetinexFormer_on_lol_data_0.3_light_test
+model_type: ImageCleanModel
+scale: 1
+num_gpu: 1  # set num_gpu: 0 for cpu mode
+manual_seed: 100
+
+# dataset and data loader settings
+datasets:
+  train:
+    name: TrainSet
+    type: Dataset_PairedImage
+    dataroot_gt: /home/grigorisha/Documents/Diplom/Test_neironok/Retinexformer/lol_data_0.3_light_test/train/target
+    dataroot_lq: /home/grigorisha/Documents/Diplom/Test_neironok/Retinexformer/lol_data_0.3_light_test/train/input
+    geometric_augs: true
+
+    filename_tmpl: '{}'
+    io_backend:
+      type: disk
+
+    # data loader
+    use_shuffle: true
+    num_worker_per_gpu: 8
+    batch_size_per_gpu: 5
+
+    ### -------------Progressive training для 640x480--------------------------
+    mini_batch_sizes: [5, 4, 3, 2]             # Batch size per gpu
+    iters: [20000, 15000, 12000, 10000]
+    gt_size: 256   # Max patch size для 640x480
+    gt_sizes: [128, 160, 192, 256]  # Patch sizes для прогрессивного обучения
+    ### ------------------------------------------------------------
+
+    dataset_enlarge_ratio: 1
+    prefetch_mode: ~
+
+  val:
+    name: ValSet
+    type: Dataset_PairedImage
+    dataroot_gt: /home/grigorisha/Documents/Diplom/Test_neironok/Retinexformer/lol_data_0.3_light_test/train/Test/target
+    dataroot_lq: /home/grigorisha/Documents/Diplom/Test_neironok/Retinexformer/lol_data_0.3_light_test/train/Test/input
+    io_backend:
+      type: disk
+
+# network structures
+network_g:
+  type: RetinexFormer
+  in_channels: 3
+  out_channels: 3
+  n_feat: 40
+  stage: 1
+  num_blocks: [1, 2, 2]
+
+# path
+path:
+  # base weights for finetuning (relative to Retinexformer-master/)
+  pretrain_network_g: /home/grigorisha/Documents/Diplom/Test_neironok/Retinexformer/pretrain_model/LOL_v1.pth
+  strict_load_g: true
+  # if your LOL_v1.pth is a raw state_dict (no top-level "params"), set this to ~
+  param_key: params
+  resume_state: ~
+
+# training settings
+train:
+  total_iter: 57000
+  warmup_iter: -1 # no warm up
+  use_grad_clip: true
+
+  scheduler:
+    type: CosineAnnealingRestartCyclicLR
+    periods: [20000, 37000]
+    restart_weights: [1, 1]
+    eta_mins: [0.0003, 0.000001]
+
+  mixing_augs:
+    mixup: true
+    mixup_beta: 1.2
+    use_identity: true
+
+  optim_g:
+    type: Adam
+    # For finetuning you may try a smaller LR (e.g. 1e-4 or 5e-5).
+    lr: !!float 2e-4
+    betas: [0.9, 0.999]
+
+  # losses
+  pixel_opt:
+    type: L1Loss
+    loss_weight: 1
+    reduction: mean
+
+# validation settings
+val:
+  window_size: 4
+  val_freq: !!float 1e3
+  save_img: false
+  rgb2bgr: true
+  use_image: false
+  max_minibatch: 5
+
+  metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 0
+      test_y_channel: false
+
+# logging settings
+logger:
+  print_freq: 500
+  save_checkpoint_freq: !!float 1e3
+  use_tb_logger: true
+  wandb:
+    project: low_light
+    resume_id: ~
+
+# dist training settings
+dist_params:
+  backend: nccl
+  port: 29500
+
